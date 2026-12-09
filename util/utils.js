@@ -109,8 +109,90 @@ function cachedFunction(func, keyGenerator, cache, ...params) {
   return val;
 }
 
+// using custom Number to avoid floating point issues
+class Decimal {
+  constructor (numerator, denominator = 1) {
+    if (denominator !== 1 && numerator !== 0 && Number.isInteger(denominator / numerator)) {
+      let common = gcd(numerator, denominator);
+      numerator = numerator / common;
+      denominator = denominator / common;
+    }
+
+    this.numerator = numerator;
+    this.denominator = denominator;
+  }
+
+  multiply(other) {
+    return new Decimal(this.numerator * other.numerator, this.denominator * other.denominator);
+  }
+
+  divide(other) {
+    return new Decimal(this.numerator * other.denominator, this.denominator * other.numerator);
+  }
+
+  subtract(other) {
+    if (other.denominator !== this.denominator) {
+      let common = lcm(this.denominator, other.denominator);
+      
+      let newNumerator = this.numerator * (common / this.denominator) - other.numerator * (common / other.denominator)
+      return new Decimal(newNumerator, common);
+    }
+
+    return new Decimal(this.numerator - other.numerator, this.denominator);
+  }
+
+  toNumber() {
+    return this.numerator / this.denominator;
+  }
+}
+
+function gaussJordanElimination(matrix) {
+  let reducedMatrix = matrix.map(row => row.map(i => i));
+  let leadingColumn = 0;
+
+  for (let i = 0; i < matrix.length; i++) {
+    if (leadingColumn > matrix[0].length - 2) break;
+
+    // if this starts with a zero, swap one that doesn't into this row
+    if (reducedMatrix[i][leadingColumn].toNumber() === 0) {
+      for (let j = i + 1; j < matrix.length; j++) {
+        if (reducedMatrix[j][leadingColumn].toNumber() !== 0) {
+          [reducedMatrix[i], reducedMatrix[j]] = [reducedMatrix[j], reducedMatrix[i]];
+          break;
+        }
+      }
+    }
+
+    let lead = reducedMatrix[i][leadingColumn];
+    // if every row leads with a 0, this is a free variable so retry this row on the next column
+    if (lead.toNumber() === 0) { i--; leadingColumn++; continue; }
+
+    if (lead.toNumber() !== 1) {
+      // normalize the row to be [1, ...]
+      for (let j = 0; j < reducedMatrix[i].length; j++) reducedMatrix[i][j] = reducedMatrix[i][j].divide(lead);
+    }
+
+    // remove the leadingColumn value from all rows
+    // e.g. in a row of [3,5,10] with a leading row of [1,0,2]: 
+    //    [3, 5, 10] - 3 * [1, 0, 2] = [0, 0, 4]
+    for (let j = 0; j < matrix.length; j++) {
+      if (i === j) continue;
+      if (reducedMatrix[j][leadingColumn].toNumber() === 0) continue;
+
+      let multiple = reducedMatrix[j][leadingColumn];
+      for (let k = 0; k < matrix[j].length; k++) {
+        reducedMatrix[j][k] = reducedMatrix[j][k].subtract(reducedMatrix[i][k].multiply(multiple));
+      }
+    }
+
+    leadingColumn++;
+  }
+
+  return reducedMatrix;
+}
+
 module.exports = { 
   range, arr2D, arrEqual2D, print2D, map2D, safeGet2D, sum, product, sum2D, 
   max, min, gcd, lcm, safeMod, find2D,
   ADJ, ORTHOGONAL_ADJ, ORTHOGONAL_ADJ_3D,
-  binarySearch, cachedFunction };
+  binarySearch, cachedFunction, Decimal, gaussJordanElimination };
